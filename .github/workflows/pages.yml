@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: "pages"
@@ -32,6 +33,11 @@ jobs:
         with:
           path: public
           name: github-pages
+
+      # GitHub's artifact metadata can take a few seconds to become visible
+      # to the deploy-pages API immediately after upload.
+      - name: Wait for artifact registration
+        run: sleep 20
 
       - name: Deploy to GitHub Pages
         id: deployment
