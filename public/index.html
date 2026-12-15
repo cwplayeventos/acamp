@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#12372a">
+  <meta name="description" content="Inscrições para o Retiro de Carnaval 2027.">
+  <title>Retiro de Carnaval 2027</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <nav class="nav wrap">
+      <a class="brand" href="#">RETIRO <span>2027</span></a>
+      <a class="nav-cta" href="#inscricao">Fazer inscrição</a>
+    </nav>
+    <div class="hero-content wrap">
+      <p class="eyebrow">05 DE FEVEREIRO DE 2027 · ARAUCÁRIA / PR</p>
+      <h1>Um carnaval<br><em>fora do comum.</em></h1>
+      <p class="lead">Dias de comunhão, natureza, amizade e experiências que renovam.</p>
+      <a class="button light" href="#inscricao">QUERO PARTICIPAR <span>→</span></a>
+    </div>
+    <div class="hero-bottom wrap"><span>RETIRO DE CARNAVAL</span><span>2027</span></div>
+  </header>
+  <main>
+    <section class="intro wrap">
+      <div><p class="eyebrow dark">VIVA ESSA EXPERIÊNCIA</p><h2>Prepare a mochila.<br><em>O resto a gente vive junto.</em></h2></div>
+      <p>Escolha a acomodação ideal para você e sua família. O sistema calcula o valor da inscrição na hora e direciona você ao ambiente seguro de pagamento do Mercado Pago.</p>
+    </section>
+    <section class="stay-section"><div class="wrap">
+      <p class="eyebrow">ESCOLHA ONDE FICAR</p><h2>Uma opção para cada jeito de acampar.</h2>
+      <div id="lodgingCards" class="lodging-grid"><p class="muted">Carregando opções de hospedagem...</p></div>
+    </div></section>
+    <section id="inscricao" class="registration wrap">
+      <div class="section-heading"><p class="eyebrow dark">INSCRIÇÕES</p><h2>Garanta seu lugar.</h2><p>Preencha os dados, escolha sua acomodação e confira o total antes de pagar.</p></div>
+      <form id="registrationForm">
+        <div class="form-grid">
+          <label>Nome do responsável<input name="responsibleName" autocomplete="name" required maxlength="120" placeholder="Nome completo"></label>
+          <label>WhatsApp<input name="whatsapp" autocomplete="tel" required maxlength="30" placeholder="(41) 99999-9999"></label>
+          <label>E-mail<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="voce@email.com"></label>
+          <label>Modalidade de hospedagem<select id="lodging" name="lodging" required><option value="">Carregando...</option></select></label>
+          <label id="quantityLabel">Quantidade de pessoas<input id="quantity" name="quantity" type="number" min="1" max="20" value="1" required></label>
+          <label id="extraLabel" class="hidden">Pessoas adicionais<input id="extraPeople" name="extraPeople" type="number" min="0" max="19" value="0"></label>
+        </div>
+        <div class="pricing-hint" id="pricingHint">Os valores serão apresentados após a configuração das modalidades.</div>
+        <div class="total-panel"><div><span>Total estimado</span><small id="priceBreakdown">Aguardando seleção</small></div><strong id="total">R$ 0,00</strong></div>
+        <label class="consent"><input type="checkbox" required> Confirmo que os dados informados estão corretos e concordo em prosseguir com a inscrição.</label>
+        <button id="submit" class="button submit" type="submit">CONTINUAR PARA PAGAMENTO <span>→</span></button>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <p class="secure-note">Pagamento processado pelo Mercado Pago. A inscrição será confirmada após a aprovação do pagamento.</p>
+      </form>
+    </section>
+  </main>
+  <footer><div class="wrap footer-inner"><strong>RETIRO DE CARNAVAL 2027</strong><span>ARAUCÁRIA · PARANÁ</span></div></footer>
+  <script src="app.js"></script>
+</body>
+</html>
