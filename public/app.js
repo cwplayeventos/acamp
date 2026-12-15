@@ -29,12 +29,16 @@ function participantCount(){
 }
 function renderParticipantFields(){
   const count=participantCount(),section=$("#additionalParticipants"),container=$("#participantFields");
+  const previous=[...container.querySelectorAll(".participant-card")].map(card=>({
+    name:card.querySelector("[data-participant-name]")?.value||"",
+    whatsapp:card.querySelector("[data-participant-whatsapp]")?.value||""
+  }));
   section.classList.toggle("hidden",count<=1);
   container.innerHTML=Array.from({length:Math.max(0,count-1)},(_,i)=>`
     <article class="participant-card">
       <h4>Participante ${i+2}</h4>
-      <label>Nome completo<input name="participantName" data-participant-name type="text" required minlength="3" maxlength="120" autocomplete="off" placeholder="Nome completo"></label>
-      <label>WhatsApp<input name="participantWhatsapp" data-participant-whatsapp type="tel" required minlength="8" maxlength="30" autocomplete="off" placeholder="(41) 99999-9999"></label>
+      <label>Nome completo<input name="participantName" data-participant-name type="text" required minlength="3" maxlength="120" autocomplete="off" placeholder="Nome completo" value="${escapeHtml(previous[i]?.name||"")}"></label>
+      <label>WhatsApp<input name="participantWhatsapp" data-participant-whatsapp type="tel" required minlength="8" maxlength="30" autocomplete="off" placeholder="(41) 99999-9999" value="${escapeHtml(previous[i]?.whatsapp||"")}"></label>
     </article>`).join("");
 }
 function updatePricing(){
