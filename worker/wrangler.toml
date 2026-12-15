@@ -5,7 +5,7 @@ compatibility_date = "2026-12-15"
 [vars]
 SUPABASE_URL = "https://lxahvammmybnacoqujol.supabase.co"
 PUBLIC_SITE_URL = "https://cwplayeventos.github.io/acamp"
-WORKER_BASE_URL = "https://SEU-WORKER.workers.dev"
+WORKER_BASE_URL = "https://acamp.cwplayeventos.workers.dev"
 
 # Nunca coloque chaves ou tokens neste arquivo.
 # Cadastre SUPABASE_SECRET_KEY como Secret no painel Cloudflare.
