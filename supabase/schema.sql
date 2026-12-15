@@ -28,6 +28,7 @@ create table if not exists public.payment_events (
 create index if not exists registrations_status_idx on public.registrations(payment_status);
 create index if not exists registrations_created_idx on public.registrations(created_at desc);
 create index if not exists payment_events_registration_idx on public.payment_events(registration_id);
+create index if not exists registrations_lodging_option_idx on public.registrations(lodging_option_id);
 alter table public.lodging_options enable row level security;
 alter table public.registrations enable row level security;
 alter table public.payment_events enable row level security;
