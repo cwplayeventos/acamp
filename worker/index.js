@@ -155,7 +155,7 @@ async function handle(request,env) {
       full_name:clean(p?.name),
       whatsapp:clean(p?.whatsapp)
     }));
-    if(participants.some(p=>p.full_name.length<3||p.whatsapp.replace(/\D/g,"").length<8))
+    if(participants.some(p=>p.full_name.length<3||p.full_name.split(/\s+/).length<2||p.whatsapp.replace(/\D/g,"").length<8))
       return json({error:"Cada participante precisa informar nome completo e WhatsApp válido."},400,origin||ALLOWED_ORIGIN);
     if(participants[0].full_name!==name||participants[0].whatsapp!==whatsapp)
       return json({error:"Os dados do responsável precisam corresponder ao primeiro participante."},400,origin||ALLOWED_ORIGIN);
