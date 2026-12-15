@@ -85,3 +85,12 @@ footer{background:#050807;color:#e7eee8;padding:30px 0;border-top:1px solid var(
 @media(max-width:900px){.lodging-grid{grid-template-columns:repeat(2,1fr)}.intro{gap:45px}.hero{min-height:690px}}
 @media(max-width:700px){.wrap{width:min(100% - 32px,1160px)}.hero{min-height:650px;background-position:58% center}.nav{height:74px}.hero-content{padding:110px 0 90px}.intro{grid-template-columns:1fr;gap:25px;padding-top:76px;padding-bottom:80px}.stay-section{padding:75px 0 82px}.registration{padding-top:78px;padding-bottom:85px}.form-grid{grid-template-columns:1fr}.section-heading{margin-bottom:32px}}
 @media(max-width:480px){.wrap{width:calc(100% - 28px)}.hero{min-height:620px}.hero h1{font-size:clamp(58px,17vw,82px)}.lead{font-size:15px;margin:25px 0 30px}.nav-cta{padding:10px 14px;font-size:11px}.brand{font-size:13px}.hero-bottom{font-size:9px}.lodging-grid{grid-template-columns:1fr}.lodging-card{min-height:190px}.footer-inner{gap:12px;flex-direction:column}.submit{width:100%;min-width:0}.total-panel strong{font-size:28px}}
+
+.additional-participants{margin:28px 0;padding:24px;border:1px solid rgba(200,255,61,.25);border-radius:16px;background:#101917}
+.participants-heading h3{font:700 25px 'Space Grotesk';margin:0 0 8px}
+.participants-heading p:last-child{color:#a4b1a8;font-size:13px;line-height:1.6;margin:0 0 20px}
+.participant-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.participant-card{display:grid;gap:13px;padding:17px;border:1px solid rgba(236,247,239,.13);border-radius:12px;background:#0b120f}
+.participant-card h4{font:700 15px 'Space Grotesk';color:#c8ff3d;margin:0}
+.participant-card label{font-size:12px}
+@media(max-width:700px){.participant-fields{grid-template-columns:1fr}.additional-participants{padding:18px}}
