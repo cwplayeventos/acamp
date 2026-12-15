@@ -1,4 +1,4 @@
-const API_BASE = window.RETREAT_API_URL || "https://SEU-WORKER.workers.dev/api";
+const API_BASE = window.RETREAT_API_URL || "https://acamp.cwplayeventos.workers.dev/api";
 const state = { options: [] };
 const money = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $ = selector => document.querySelector(selector);
