@@ -1,0 +1,11 @@
+name = "retiro-carnaval-2027-api"
+main = "index.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+PUBLIC_SITE_URL = "https://SEU-USUARIO.github.io/acamp"
+WORKER_BASE_URL = "https://SEU-WORKER.workers.dev"
+# Configure como secrets, nunca neste arquivo:
+# SUPABASE_URL
+# SUPABASE_SECRET_KEY
+# MERCADOPAGO_ACCESS_TOKEN
