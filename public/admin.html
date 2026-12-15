@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d0c"><title>Administração | A Última Geração</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><a class="brand" href="./">A ÚLTIMA <b>GERAÇÃO</b></a><span>PAINEL ADMINISTRATIVO · 2027</span></header>
+    <section id="loginView" class="login-card">
+      <p class="eyebrow">ACESSO RESTRITO</p><h1>Entrar no painel.</h1>
+      <p class="muted">Acesso autorizado somente para a conta administrativa do retiro.</p>
+      <form id="loginForm">
+        <label>E-mail<input id="email" type="email" autocomplete="username" value="acampbaca@gmail.com" required></label>
+        <label>Senha<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" id="loginButton">ENTRAR <span>→</span></button>
+        <p id="loginMessage" class="message" role="status"></p>
+      </form>
+    </section>
+    <section id="appView" hidden>
+      <div class="welcome"><div><p class="eyebrow">VISÃO GERAL</p><h1>Painel do retiro.</h1><p id="signedUser" class="muted"></p></div><button id="logoutButton" class="ghost">Sair</button></div>
+      <nav class="tabs" aria-label="Seções do painel">
+        <button class="tab active" data-tab="dashboard">Resumo</button><button class="tab" data-tab="registrations">Inscritos</button><button class="tab" data-tab="lodging">Acomodações</button><button class="tab" data-tab="payments">Pagamentos</button>
+      </nav>
+      <section id="dashboardPanel" class="panel">
+        <div id="metrics" class="metrics"></div><h2>Ocupação por modalidade</h2><div id="occupancy" class="table-wrap"></div>
+      </section>
+      <section id="registrationsPanel" class="panel" hidden>
+        <div class="section-title"><div><h2>Inscritos</h2><p class="muted">Consulte inscrições e situação de pagamento.</p></div><button id="exportButton" class="ghost">Exportar CSV</button></div>
+        <div class="filters"><input id="registrationSearch" placeholder="Buscar nome, e-mail ou WhatsApp"><select id="statusFilter"><option value="">Todos os status</option><option value="approved">Aprovados</option><option value="pending">Pendentes</option><option value="rejected">Recusados</option><option value="cancelled">Cancelados</option><option value="refunded">Estornados</option></select></div>
+        <div id="registrationsTable" class="table-wrap"></div>
+      </section>
+      <section id="lodgingPanel" class="panel" hidden>
+        <div class="section-title"><div><h2>Acomodações</h2><p class="muted">Preços, capacidades e disponibilidade.</p></div></div>
+        <div id="lodgingList" class="lodging-list"></div>
+      </section>
+      <section id="paymentsPanel" class="panel" hidden>
+        <h2>Financeiro e pagamentos</h2><p class="muted">Situação registrada das inscrições e eventos recebidos pelo sistema.</p>
+        <div id="paymentsTable" class="table-wrap"></div>
+      </section>
+      <p id="globalMessage" class="message" role="status"></p>
+    </section>
+    <footer>RETIRO DE CARNAVAL 2027 · A ÚLTIMA GERAÇÃO</footer>
+  </main>
+  <script src="admin.js"></script>
+</body></html>
