@@ -89,7 +89,7 @@ async function adminRoute(request,env,url,origin) {
   }
 
   if(url.pathname==="/api/admin/registrations"&&request.method==="GET") {
-    const rows=await db(env,"registrations?select=*,lodging_options(name,slug)&order=created_at.desc&limit=1000");
+    const rows=await db(env,"registrations?select=*,lodging_options(name,slug),registration_participants(id,full_name,whatsapp,participant_order)&order=created_at.desc&limit=1000");
     return json({registrations:rows},200,origin);
   }
 
@@ -146,12 +146,34 @@ async function handle(request,env) {
     if(!name||!whatsapp||!email||!email.includes("@")) return json({error:"Informe nome, WhatsApp e e-mail válidos."},400,origin||ALLOWED_ORIGIN);
     const options=await activeOptions(env),option=options.find(o=>o.id===body.lodging_option_id);
     if(!option) return json({error:"Opção de hospedagem inválida ou indisponível."},400,origin||ALLOWED_ORIGIN);
-    const quantity=Math.max(1,Math.min(20,Number(body.quantity)||1)),extra=Math.max(0,Math.min(19,Number(body.extra_people)||0)),total=calculate(option,quantity,extra);
+    const quantity=Math.max(1,Math.min(20,Number(body.quantity)||1)),extra=Math.max(0,Math.min(19,Number(body.extra_people)||0));
+    const expectedCount=option.billing_model==="family_unit"?1+extra:quantity;
+    const submitted=Array.isArray(body.participants)?body.participants:[];
+    if(submitted.length!==expectedCount||expectedCount<1||expectedCount>20)
+      return json({error:"Informe os dados individuais de todos os participantes."},400,origin||ALLOWED_ORIGIN);
+    const participants=submitted.map((p,index)=>({
+      full_name:clean(p?.name),
+      whatsapp:clean(p?.whatsapp)
+    }));
+    if(participants.some(p=>p.full_name.length<3||p.whatsapp.replace(/\\D/g,"").length<8))
+      return json({error:"Cada participante precisa informar nome completo e WhatsApp válido."},400,origin||ALLOWED_ORIGIN);
+    if(participants[0].full_name!==name||participants[0].whatsapp!==whatsapp)
+      return json({error:"Os dados do responsável precisam corresponder ao primeiro participante."},400,origin||ALLOWED_ORIGIN);
+    const total=calculate(option,quantity,extra);
     if(!Number.isFinite(total)||total<=0) return json({error:"Valor da inscrição inválido."},400,origin||ALLOWED_ORIGIN);
-    const rows=await db(env,"registrations",{method:"POST",headers:{prefer:"return=representation"},body:JSON.stringify([{responsible_name:name,whatsapp,email,lodging_option_id:option.id,quantity,extra_people:extra,total_amount:money(total),payment_status:"pending"}])});
-    const registration=rows[0],preference=await createPreference(env,registration,option,total);
-    await db(env,`registrations?id=eq.${registration.id}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({mercadopago_preference_id:preference.id})});
-    return json({registration_id:registration.id,checkout_url:preference.init_point},200,origin||ALLOWED_ORIGIN);
+    const registrationPayload={
+      responsible_name:name,whatsapp,email,lodging_option_id:option.id,
+      quantity,extra_people:extra,total_amount:money(total),
+      pricing_snapshot:{billing_model:option.billing_model,unit_price:Number(option.unit_price),extra_person_price:Number(option.extra_person_price||0)}
+    };
+    const registrationId=await db(env,"rpc/create_registration_with_participants",{
+      method:"POST",
+      body:JSON.stringify({p_registration:registrationPayload,p_participants:participants.map(p=>({full_name:p.full_name,whatsapp:p.whatsapp}))})
+    });
+    const registration={id:registrationId,responsible_name:name,email};
+    const preference=await createPreference(env,registration,option,total);
+    await db(env,`registrations?id=eq.${registrationId}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({mercadopago_preference_id:preference.id})});
+    return json({registration_id:registrationId,checkout_url:preference.init_point},200,origin||ALLOWED_ORIGIN);
   }
 
   if(url.pathname==="/api/webhooks/mercadopago"&&request.method==="POST") {
