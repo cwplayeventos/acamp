@@ -108,3 +108,12 @@ footer{background:#003a36;color:#e5f2e9;padding:25px 0}
 @media(max-width:950px){.hero-layout{grid-template-columns:1fr .85fr;gap:22px}.hero-art{width:min(100%,390px)}.hero h1{font-size:clamp(46px,6vw,64px)}.lodging-grid{grid-template-columns:repeat(2,1fr)}.registration{gap:40px}.stay-heading{align-items:start}}
 @media(max-width:700px){.wrap{width:calc(100% - 34px)}.hero{min-height:0}.nav{height:72px}.hero-layout{grid-template-columns:1fr;padding:46px 0 34px}.hero-copy{padding:0}.hero-art{width:min(82%,380px);margin:8px auto 0}.hero h1{font-size:clamp(46px,11vw,68px)}.lead{font-size:16px}.hero-meta{margin-top:26px;flex-wrap:wrap}.hero-meta span{min-width:0;flex:1}.hero-meta b{font-size:14px}.hero-stamp{display:none}.hero-bottom{font-size:8px}.intro{grid-template-columns:1fr;gap:24px;padding-top:75px;padding-bottom:80px}.stay-section{padding:72px 0 78px}.stay-heading{display:block;margin-bottom:30px}.stay-heading>p{margin-top:20px}.registration{grid-template-columns:1fr;gap:30px;padding-top:78px;padding-bottom:85px}.registration-intro{position:static}.registration-intro h2{font-size:48px}#registrationForm{padding:21px}.form-grid{grid-template-columns:1fr}.participant-fields{grid-template-columns:1fr}.closing-band{padding:60px 0}.footer-inner{flex-wrap:wrap}}
 @media(max-width:440px){.hero-meta span{flex-basis:100%}.brand{font-size:10px}.nav-cta{padding:10px 12px;font-size:8px;gap:8px}.hero h1{font-size:58px}.hero-bottom{letter-spacing:.1em}.lodging-grid{grid-template-columns:1fr}.lodging-card{min-height:190px}.total-panel strong{font-size:25px}.footer-inner{flex-direction:column;align-items:flex-start}}
+
+/* Ajustes finais de destaque e carregamento da arte oficial */
+.hero-art{display:block;visibility:visible;opacity:1;min-width:0}
+.hero-art img{display:block!important;visibility:visible!important;opacity:1!important;width:100%;height:auto;min-height:280px;object-fit:contain}
+.hero-meta{gap:12px;flex-wrap:wrap}
+.hero-meta span{min-width:220px;flex:1}
+.hero-meta small{font-size:11px;letter-spacing:.12em}
+.hero-meta b{font-size:clamp(14px,1.5vw,18px);line-height:1.25}
+@media(max-width:600px){.hero-meta span{min-width:100%}.hero-meta b{font-size:16px}}
