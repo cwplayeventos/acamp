@@ -31,6 +31,64 @@ async function db(env,path,init={}) {
 async function activeOptions(env) {
   return db(env,"lodging_options?select=id,slug,name,description,icon,billing_model,unit_price,extra_person_price,billing_description,capacity,active&active=eq.true&order=sort_order.asc");
 }
+async function currentTier(env, optionId) {
+  const now = encodeURIComponent(new Date().toISOString());
+  const rows = await db(env,`lodging_price_tiers?select=id,name,price,starts_at,ends_at&lodging_option_id=eq.${optionId}&active=eq.true&starts_at=lte.${now}&ends_at=gte.${now}&order=sort_order.desc&limit=1`);
+  return rows?.[0] || null;
+}
+function constantTimeEqual(a,b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i=0;i<a.length;i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function validMpSignature(request, dataId, secret) {
+  const signature=request.headers.get("x-signature")||"";
+  const requestId=request.headers.get("x-request-id")||"";
+  const parts=Object.fromEntries(signature.split(",").map(p=>p.trim().split("=",2)));
+  if(!parts.ts||!parts.v1||!requestId||!dataId||!secret) return false;
+  const manifest=`id:${String(dataId).toLowerCase()};request-id:${requestId};ts:${parts.ts};`;
+  const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const digest=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(manifest));
+  const expected=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+  return constantTimeEqual(expected,parts.v1.toLowerCase());
+}
+async function handleMpWebhook(request,env,url,origin) {
+  if(!env.MERCADOPAGO_WEBHOOK_SECRET || !env.MERCADOPAGO_ACCESS_TOKEN)
+    return json({error:"Webhook ainda não configurado."},503,origin);
+  const dataId=url.searchParams.get("data.id")||url.searchParams.get("id");
+  if(!await validMpSignature(request,dataId,env.MERCADOPAGO_WEBHOOK_SECRET))
+    return json({error:"Assinatura inválida."},401,origin);
+  const paymentResponse=await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`,{
+    headers:{authorization:`Bearer ${env.MERCADOPAGO_ACCESS_TOKEN}`}
+  });
+  const payment=await paymentResponse.json();
+  if(!paymentResponse.ok) throw new Error("Não foi possível consultar o pagamento no Mercado Pago.");
+  const registrationId=payment.external_reference;
+  if(!registrationId) return json({received:true,ignored:"missing_external_reference"},200,origin);
+  const registrations=await db(env,`registrations?id=eq.${registrationId}&select=id,total_amount,payment_status,reservation_expires_at`);
+  const registration=registrations?.[0];
+  if(!registration) return json({received:true,ignored:"registration_not_found"},200,origin);
+  if(payment.currency_id!=="BRL" || Math.abs(Number(payment.transaction_amount)-Number(registration.total_amount))>0.009)
+    return json({error:"Valor ou moeda do pagamento não corresponde à inscrição."},409,origin);
+  const eventRows=await db(env,"payment_events?on_conflict=provider,provider_event_id",{
+    method:"POST",
+    headers:{prefer:"resolution=ignore-duplicates,return=representation"},
+    body:JSON.stringify([{registration_id:registration.id,provider:"mercadopago",provider_event_id:String(dataId),event_type:String(payment.status||"unknown"),payload:{payment_id:String(dataId),status:payment.status,external_reference:registrationId}}])
+  });
+  if(!eventRows?.length) return json({received:true,duplicate:true},200,origin);
+  const statusMap={approved:"approved",pending:"pending",in_process:"pending",rejected:"rejected",cancelled:"cancelled",refunded:"refunded",charged_back:"refunded"};
+  const nextStatus=statusMap[payment.status];
+  if(nextStatus) {
+    const update={payment_status:nextStatus,mercadopago_payment_id:String(dataId)};
+    if(nextStatus==="approved") update.paid_at=payment.date_approved||new Date().toISOString();
+    await db(env,`registrations?id=eq.${registration.id}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify(update)});
+    if(nextStatus==="approved" && registration.reservation_expires_at && new Date(registration.reservation_expires_at)<new Date()) {
+      await db(env,"registration_audit",{method:"POST",headers:{prefer:"return=minimal"},body:JSON.stringify([{registration_id:registration.id,actor_email:"mercadopago-webhook",action:"approved_after_reservation_expiry",reason:"Pagamento aprovado pelo Mercado Pago após a expiração da reserva; verificar capacidade e contato com participante.",metadata:{payment_id:String(dataId)}}])});
+    }
+  }
+  return json({received:true,status:payment.status},200,origin);
+}
 async function createPreference(env,registration,option,total) {
   const body={
     items:[{id:option.slug,title:`Retiro de Carnaval 2027 - ${option.name}`,description:`Inscrição ${registration.id}`,quantity:1,currency_id:"BRL",unit_price:Number(total)}],
@@ -138,7 +196,11 @@ async function handle(request,env) {
 
   if(url.pathname==="/api/lodging"&&request.method==="GET") {
     const options=await activeOptions(env);
-    return json({options:options.map(o=>({...o,unit_price:Number(o.unit_price),extra_person_price:Number(o.extra_person_price||0),price_label:o.billing_model==="per_person"?"Valor por pessoa":o.billing_model==="per_unit"?"Valor por unidade":"Valor por acomodação + adicionais"}))},200,origin||ALLOWED_ORIGIN);
+    const enriched=await Promise.all(options.map(async o=>{
+      const tier=await currentTier(env,o.id);
+      return {...o,unit_price:Number(tier?.price??o.unit_price),base_unit_price:Number(o.unit_price),extra_person_price:Number(o.extra_person_price||0),current_tier:tier,price_label:o.billing_model==="per_person"?"Valor por pessoa":o.billing_model==="per_unit"?"Valor por unidade":"Valor por acomodação + adicionais"};
+    }));
+    return json({options:enriched},200,origin||ALLOWED_ORIGIN);
   }
 
   if(url.pathname==="/api/registrations"&&request.method==="POST") {
@@ -159,12 +221,16 @@ async function handle(request,env) {
       return json({error:"Cada participante precisa informar nome completo e WhatsApp válido."},400,origin||ALLOWED_ORIGIN);
     if(participants[0].full_name!==name||participants[0].whatsapp!==whatsapp)
       return json({error:"Os dados do responsável precisam corresponder ao primeiro participante."},400,origin||ALLOWED_ORIGIN);
-    const total=calculate(option,quantity,extra);
-    if(!Number.isFinite(total)||total<=0) return json({error:"Valor da inscrição inválido."},400,origin||ALLOWED_ORIGIN);
+    const tier=await currentTier(env,option.id);
+    const pricedOption={...option,unit_price:Number(tier?.price??option.unit_price)};
+    const total=calculate(pricedOption,quantity,extra);
+    if(!Number.isFinite(total)||total<=0) return json({error:"Valor da inscrição inválido ou ainda não configurado."},400,origin||ALLOWED_ORIGIN);
     const registrationPayload={
       responsible_name:name,whatsapp,email,lodging_option_id:option.id,
       quantity,extra_people:extra,total_amount:money(total),
-      pricing_snapshot:{billing_model:option.billing_model,unit_price:Number(option.unit_price),extra_person_price:Number(option.extra_person_price||0)}
+      price_tier_id:tier?.id||null,price_tier_name_snapshot:tier?.name||"Preço vigente",
+      unit_price_snapshot:pricedOption.unit_price,extra_person_price_snapshot:Number(option.extra_person_price||0),
+      pricing_snapshot:{billing_model:option.billing_model,unit_price:pricedOption.unit_price,base_unit_price:Number(option.unit_price),extra_person_price:Number(option.extra_person_price||0),tier_id:tier?.id||null,tier_name:tier?.name||null}
     };
     const registrationId=await db(env,"rpc/create_registration_with_participants",{
       method:"POST",
@@ -176,10 +242,8 @@ async function handle(request,env) {
     return json({registration_id:registrationId,checkout_url:preference.init_point},200,origin||ALLOWED_ORIGIN);
   }
 
-  if(url.pathname==="/api/webhooks/mercadopago"&&request.method==="POST") {
-    // Integração ainda não está liberada: validar assinatura e idempotência antes de produção.
-    return json({error:"Webhook ainda não habilitado."},503,origin||ALLOWED_ORIGIN);
-  }
+  if(url.pathname==="/api/webhooks/mercadopago"&&request.method==="POST")
+    return handleMpWebhook(request,env,url,origin||ALLOWED_ORIGIN);
   return json({error:"Rota não encontrada."},404,origin||ALLOWED_ORIGIN);
 }
 export default {async fetch(request,env){try{return await handle(request,env);}catch(error){return json({error:error.message||"Erro interno."},500,request.headers.get("origin")||ALLOWED_ORIGIN);}}};
