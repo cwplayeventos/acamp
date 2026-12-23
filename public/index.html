@@ -3,37 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#080d0c">
+  <meta name="theme-color" content="#00665f">
   <meta name="description" content="Retiro de Carnaval 2027 — A Última Geração. 05 de fevereiro, em Araucária/PR.">
   <title>A Última Geração | Retiro de Carnaval 2027</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="hero">
+  <header class="hero" id="topo">
     <nav class="nav wrap">
-      <a class="brand" href="#">A ÚLTIMA <span>GERAÇÃO</span></a>
-      <a class="nav-cta" href="#inscricao">Quero participar</a>
+      <a class="brand" href="#topo" aria-label="Retiro de Carnaval 2027">RETIRO DE CARNAVAL <b>2027</b></a>
+      <a class="nav-cta" href="#inscricao">FAZER INSCRIÇÃO <span>↗</span></a>
     </nav>
-    <div class="hero-content wrap">
-      <p class="eyebrow">05 DE FEVEREIRO DE 2027 · ARAUCÁRIA / PR</p>
-      <h1>A última<br><em>geração.</em></h1>
-      <p class="lead">Não é só sobre viver um feriado. É sobre fazer parte de algo que vai marcar a sua geração.</p>
-      <a class="button light" href="#inscricao">VEM COM A GENTE <span>→</span></a>
+    <div class="hero-layout wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> 05 FEV 2027 · ARAUCÁRIA / PR</p>
+        <p class="kicker">UMA GERAÇÃO. UMA ESCOLHA. UM PROPÓSITO.</p>
+        <h1>O tempo<br>é <em>agora.</em></h1>
+        <p class="lead">Não é só sobre viver um feriado. É sobre fazer parte de algo que vai marcar a sua geração.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#inscricao">QUERO FAZER PARTE <span>→</span></a>
+          <a class="text-link" href="#experiencia">Conheça a experiência <span>↓</span></a>
+        </div>
+        <div class="hero-meta"><span><b>05</b> FEVEREIRO</span><i></i><span><b>ARAUCÁRIA</b> PARANÁ</span></div>
+      </div>
+      <figure class="hero-art">
+        <img src="assets/hero-art.webp" alt="Arte oficial do Acamp de Verão Baca — A Última Geração" fetchpriority="high">
+        <figcaption>ACAMP DE VERÃO BACA · A ÚLTIMA GERAÇÃO</figcaption>
+      </figure>
     </div>
-    <div class="hero-bottom wrap"><span>RETIRO DE CARNAVAL</span><span>05 · 02 · 2027</span></div>
+    <div class="hero-stamp" aria-hidden="true">A ÚLTIMA<br>GERAÇÃO</div>
+    <div class="hero-bottom wrap"><span>UM ENCONTRO QUE VAI MARCAR</span><span>05 · 02 · 2027</span></div>
   </header>
   <main>
-    <section class="intro wrap">
-      <div><p class="eyebrow dark">UMA EXPERIÊNCIA PARA MARCAR</p><h2>Uma geração.<br><em>Um momento único.</em></h2></div>
-      <p>Prepare a mochila e venha viver dias de natureza, amizade, conexão e experiências inesquecíveis. Escolha sua acomodação e confira as opções disponíveis.</p>
+    <section id="experiencia" class="intro wrap">
+      <div class="intro-heading"><p class="eyebrow dark">MAIS QUE UM FERIADO</p><h2>Uma experiência<br>que fica <em>com você.</em></h2></div>
+      <div class="intro-copy"><p>Prepare a mochila e venha viver dias de natureza, amizade, conexão e propósito. Um tempo para sair da rotina, fortalecer laços e fazer parte de uma geração que escolhe viver com significado.</p><a class="text-link dark-link" href="#acomodacoes">ESCOLHA SEU LUGAR <span>↓</span></a></div>
     </section>
-    <section class="stay-section"><div class="wrap">
-      <p class="eyebrow">SEU LUGAR TE ESPERA</p><h2>Escolha como você quer viver essa experiência.</h2>
-      <div id="lodgingCards" class="lodging-grid"><p class="muted">Carregando opções de hospedagem...</p></div>
-    </div></section>
+    <section id="acomodacoes" class="stay-section">
+      <div class="wrap">
+        <div class="stay-heading"><div><p class="eyebrow">ENCONTRE SEU LUGAR</p><h2>Como você vai<br>viver essa experiência?</h2></div><p>Escolha a acomodação ideal para você e seu grupo. As opções e os valores disponíveis são atualizados conforme os lotes.</p></div>
+        <div id="lodgingCards" class="lodging-grid"><p class="muted">Carregando opções de hospedagem...</p></div>
+      </div>
+    </section>
     <section id="inscricao" class="registration wrap">
-      <div class="section-heading"><p class="eyebrow dark">FAÇA PARTE</p><h2>Garanta seu lugar.</h2><p>Informe seus dados, escolha a acomodação e confira as informações da inscrição.</p></div>
+      <div class="registration-intro"><p class="eyebrow dark">AS VAGAS TE ESPERAM</p><h2>Seu próximo capítulo<br>começa <em>aqui.</em></h2><p>Preencha seus dados, escolha a acomodação e convide quem vai viver esse momento com você.</p><div class="registration-note"><span>✦</span> O responsável e cada participante adicional devem informar nome completo e WhatsApp.</div></div>
       <form id="registrationForm">
+        <div class="form-top"><span>FORMULÁRIO DE INSCRIÇÃO</span><span>01 / 02</span></div>
         <div class="form-grid">
           <label>Nome do responsável<input name="responsibleName" autocomplete="name" required maxlength="120" placeholder="Nome completo"></label>
           <label>WhatsApp<input name="whatsapp" autocomplete="tel" required maxlength="30" placeholder="(41) 99999-9999"></label>
@@ -49,13 +67,14 @@
         <div class="pricing-hint" id="pricingHint">Os valores serão apresentados após a configuração das modalidades.</div>
         <div class="total-panel"><div><span>Total estimado</span><small id="priceBreakdown">Aguardando seleção</small></div><strong id="total">R$ 0,00</strong></div>
         <label class="consent"><input type="checkbox" required> Confirmo que os dados informados estão corretos e concordo em prosseguir com a inscrição.</label>
-        <button id="submit" class="button submit" type="submit">CONTINUAR <span>→</span></button>
+        <button id="submit" class="button submit" type="submit">CONTINUAR PARA PAGAMENTO <span>→</span></button>
         <p id="message" class="message" role="status" aria-live="polite"></p>
-        <p class="secure-note">As informações e condições da inscrição serão apresentadas antes da confirmação.</p>
+        <p class="secure-note">Seus dados serão utilizados para organizar sua inscrição no retiro.</p>
       </form>
     </section>
+    <section class="closing-band"><div class="wrap"><p>O FUTURO NÃO ESPERA.</p><h2>Faça parte<br><em>dessa geração.</em></h2><a href="#inscricao">GARANTA SEU LUGAR <span>↗</span></a></div></section>
   </main>
-  <footer><div class="wrap footer-inner"><strong>A ÚLTIMA GERAÇÃO · RETIRO 2027</strong><span>ARAUCÁRIA · PARANÁ</span></div></footer>
+  <footer><div class="wrap footer-inner"><strong>RETIRO DE CARNAVAL · 2027</strong><span>ARAUCÁRIA · PARANÁ</span><a href="#topo">VOLTAR AO TOPO ↑</a></div></footer>
   <script src="app.js"></script>
 </body>
 </html>
