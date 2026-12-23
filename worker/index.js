@@ -57,6 +57,7 @@ async function handleMpWebhook(request,env,url,origin) {
   if(!env.MERCADOPAGO_WEBHOOK_SECRET || !env.MERCADOPAGO_ACCESS_TOKEN)
     return json({error:"Webhook ainda não configurado."},503,origin);
   const dataId=url.searchParams.get("data.id")||url.searchParams.get("id");
+  const notification=await request.clone().json().catch(()=>({}));
   if(!await validMpSignature(request,dataId,env.MERCADOPAGO_WEBHOOK_SECRET))
     return json({error:"Assinatura inválida."},401,origin);
   const paymentResponse=await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`,{
@@ -74,7 +75,7 @@ async function handleMpWebhook(request,env,url,origin) {
   const eventRows=await db(env,"payment_events?on_conflict=provider,provider_event_id",{
     method:"POST",
     headers:{prefer:"resolution=ignore-duplicates,return=representation"},
-    body:JSON.stringify([{registration_id:registration.id,provider:"mercadopago",provider_event_id:String(dataId),event_type:String(payment.status||"unknown"),payload:{payment_id:String(dataId),status:payment.status,external_reference:registrationId}}])
+    body:JSON.stringify([{registration_id:registration.id,provider:"mercadopago",provider_event_id:String(notification.id||`${dataId}:${payment.status}:${payment.date_last_updated||payment.date_approved||"event"}`),event_type:String(payment.status||"unknown"),payload:{notification_id:notification.id||null,payment_id:String(dataId),status:payment.status,external_reference:registrationId}}])
   });
   if(!eventRows?.length) return json({received:true,duplicate:true},200,origin);
   const statusMap={approved:"approved",pending:"pending",in_process:"pending",rejected:"rejected",cancelled:"cancelled",refunded:"refunded",charged_back:"refunded"};
