@@ -17,14 +17,14 @@ function calculatePreview(){
   const qty=Math.max(1,Math.min(20,Number($("#quantity").value)||1)),extra=Math.max(0,Math.min(19,Number($("#extraPeople").value)||0));
   let total=0,detail="";
   if(option.billing_model==="per_person"||option.billing_model==="per_unit"){total=option.unit_price*qty;detail=`${qty} × ${money(option.unit_price)}`;}
-  else{total=option.unit_price+extra*option.extra_person_price;detail=`Acomodação ${money(option.unit_price)} + ${extra} adicional(is)`;}
+  else{total=option.unit_price;detail=`Valor fechado do quarto: ${money(option.unit_price)} (até ${option.max_participants||"—"} pessoas)`;}
   return{total,detail,hint:option.billing_description||"O valor final será validado pelo servidor antes do pagamento."};
 }
 function participantCount(){
   const option=state.options.find(o=>o.id===$("#lodging").value);
   if(!option)return 1;
   return option.billing_model==="family_unit"
-    ? 1+Math.max(0,Math.min(19,Number($("#extraPeople").value)||0))
+    ? 1+Math.max(0,Math.min((Number(option.max_participants)||20)-1,Number($("#extraPeople").value)||0))
     : Math.max(1,Math.min(20,Number($("#quantity").value)||1));
 }
 function renderParticipantFields(){
@@ -44,6 +44,8 @@ function renderParticipantFields(){
 function updatePricing(){
   const option=state.options.find(o=>o.id===$("#lodging").value);
   $("#extraLabel").classList.toggle("hidden",!option||option.billing_model!=="family_unit");
+  if(option?.billing_model==="family_unit") $("#extraPeople").max=String(Math.max(0,(Number(option.max_participants)||20)-1));
+  else $("#extraPeople").removeAttribute("max");
   $("#quantityLabel").classList.toggle("hidden",!!option&&option.billing_model==="family_unit");
   const r=calculatePreview();$("#total").textContent=money(r.total);$("#priceBreakdown").textContent=r.detail;$("#pricingHint").textContent=r.hint;
   renderParticipantFields();
