@@ -168,7 +168,7 @@ async function adminRoute(request,env,url,origin) {
   const match=url.pathname.match(/^\/api\/admin\/lodging\/([0-9a-f-]{36})$/i);
   if(match&&request.method==="PATCH") {
     const body=await request.json();
-    const allowed=["name","description","icon","unit_price","extra_person_price","billing_description","capacity","active","sort_order"];
+    const allowed=["name","description","icon","unit_price","extra_person_price","billing_description","capacity","max_participants","active","sort_order"];
     const update={};
     for(const key of allowed) if(Object.prototype.hasOwnProperty.call(body,key)) update[key]=body[key];
     if(!Object.keys(update).length) return json({error:"Nenhum campo válido informado."},400,origin);
