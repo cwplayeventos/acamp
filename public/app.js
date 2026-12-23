@@ -7,7 +7,7 @@ async function loadOptions(){
   if(!response.ok) throw new Error("Não foi possível carregar as opções de hospedagem.");
   const data = await response.json(); state.options = data.options || [];
   $("#lodging").innerHTML = `<option value="">Selecione uma opção</option>` + state.options.map(o=>`<option value="${o.id}">${escapeHtml(o.name)}</option>`).join("");
-  $("#lodgingCards").innerHTML = state.options.map(o=>`<article class="lodging-card"><div><div class="symbol">${escapeHtml(o.icon||"⌂")}</div><h3>${escapeHtml(o.name)}</h3><p>${escapeHtml(o.description||"")}</p></div><div class="price">${escapeHtml(o.price_label||"Valor a configurar")}</div></article>`).join("");
+  $("#lodgingCards").innerHTML = state.options.map(o=>`<article class="lodging-card"><div><div class="symbol">${escapeHtml(o.icon||"⌂")}</div><h3>${escapeHtml(o.name)}</h3><p>${escapeHtml(o.description||"")}</p></div><div class="price">${money(o.unit_price)} ${o.billing_model==="family_unit"?"por quarto":"por pessoa"}</div></article>`).join("");
   updatePricing();
 }
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
