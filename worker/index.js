@@ -84,12 +84,52 @@ async function handleMpWebhook(request,env,url,origin) {
     const update={payment_status:nextStatus,mercadopago_payment_id:String(dataId)};
     if(nextStatus==="approved") update.paid_at=payment.date_approved||new Date().toISOString();
     await db(env,`registrations?id=eq.${registration.id}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify(update)});
+    if(nextStatus==="approved") {
+      try { await sendConfirmationEmail(env,registration.id,false); }
+      catch(error) {
+        // O pagamento permanece aprovado; o painel permite tentar novamente.
+        await db(env,`registrations?id=eq.${registration.id}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({email_status:"failed",email_error:String(error.message||error).slice(0,1000)})}).catch(()=>{});
+      }
+    }
     if(nextStatus==="approved" && registration.reservation_expires_at && new Date(registration.reservation_expires_at)<new Date()) {
       await db(env,"registration_audit",{method:"POST",headers:{prefer:"return=minimal"},body:JSON.stringify([{registration_id:registration.id,actor_email:"mercadopago-webhook",action:"approved_after_reservation_expiry",reason:"Pagamento aprovado pelo Mercado Pago após a expiração da reserva; verificar capacidade e contato com participante.",metadata:{payment_id:String(dataId)}}])});
     }
   }
   return json({received:true,status:payment.status},200,origin);
 }
+
+async function sendConfirmationEmail(env, registrationId, manual=false) {
+  if(!env.APPS_SCRIPT_URL || !env.APPS_SCRIPT_SECRET) throw new Error("Serviço de e-mail não configurado no Worker.");
+  const rows=await db(env,`registrations?id=eq.${registrationId}&select=*,lodging_options(name),registration_participants(full_name,whatsapp,participant_order)`);
+  const r=rows?.[0];
+  if(!r) throw new Error("Inscrição não encontrada.");
+  if(r.payment_status!=="approved") throw new Error("A confirmação por e-mail só pode ser enviada após pagamento aprovado.");
+  if(!manual && r.email_status==="sent") return {sent:false,skipped:true};
+  const claimed=await db(env,`registrations?id=eq.${registrationId}&email_status=neq.sending&select=id`,{
+    method:"PATCH",headers:{prefer:"return=representation"},
+    body:JSON.stringify({email_status:"sending",email_error:null})
+  });
+  if(!claimed?.length) throw new Error("Este e-mail já está sendo processado. Aguarde alguns instantes.");
+  const participants=(r.registration_participants||[]).sort((a,b)=>Number(a.participant_order)-Number(b.participant_order));
+  const payload={secret:env.APPS_SCRIPT_SECRET,registrationId:r.id,email:r.email,responsibleName:r.responsible_name,
+    lodgingName:r.lodging_options?.name||"Acomodação",amount:money(r.total_amount),
+    participants:participants.map(p=>({full_name:p.full_name,whatsapp:p.whatsapp}))};
+  try {
+    const response=await fetch(env.APPS_SCRIPT_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok || result.ok!==true) throw new Error(result.error||"Apps Script não confirmou o envio.");
+    await db(env,`registrations?id=eq.${registrationId}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({
+      email_status:"sent",email_sent_at:new Date().toISOString(),email_error:null,email_retry_count:Number(r.email_retry_count||0)+(manual?1:0)
+    })});
+    return {sent:true};
+  } catch(error) {
+    await db(env,`registrations?id=eq.${registrationId}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({
+      email_status:"failed",email_error:String(error.message||error).slice(0,1000),email_retry_count:Number(r.email_retry_count||0)+1
+    })});
+    throw error;
+  }
+}
+
 async function createPreference(env,registration,option,total) {
   const body={
     items:[{id:option.slug,title:`Retiro de Carnaval 2027 - ${option.name}`,description:`Inscrição ${registration.id}`,quantity:1,currency_id:"BRL",unit_price:Number(total)}],
@@ -145,6 +185,18 @@ async function adminRoute(request,env,url,origin) {
       totals:{registrations:registrations.length,approved:approved.length,pending:pending.length,revenue:approved.reduce((s,r)=>s+Number(r.total_amount),0),pending_amount:pending.reduce((s,r)=>s+Number(r.total_amount),0)},
       lodging:options.map(o=>({ ...o,occupied:registrations.filter(r=>r.lodging_option_id===o.id&&["approved","pending"].includes(r.payment_status)).reduce((s,r)=>s+Number(r.quantity||1)+Number(r.extra_people||0),0)}))
     },200,origin);
+  }
+
+  const emailMatch=url.pathname.match(/^\/api\/admin\/registrations\/([0-9a-f-]{36})\/send-email$/i);
+  if(emailMatch&&request.method==="POST") {
+    try {
+      const result=await sendConfirmationEmail(env,emailMatch[1],true);
+      await db(env,"registration_audit",{method:"POST",headers:{prefer:"return=minimal"},body:JSON.stringify([{registration_id:emailMatch[1],actor_email:user.email,action:"confirmation_email_manual_send",reason:"Envio manual solicitado pelo painel administrativo.",metadata:{sent:!!result.sent}}])});
+      return json({ok:true,...result},200,origin);
+    } catch(error) {
+      await db(env,"registration_audit",{method:"POST",headers:{prefer:"return=minimal"},body:JSON.stringify([{registration_id:emailMatch[1],actor_email:user.email,action:"confirmation_email_manual_failed",reason:String(error.message||error).slice(0,500),metadata:{}}])}).catch(()=>{});
+      return json({error:error.message||"Falha ao enviar e-mail."},400,origin);
+    }
   }
 
   if(url.pathname==="/api/admin/registrations"&&request.method==="GET") {
