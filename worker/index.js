@@ -29,7 +29,7 @@ async function db(env,path,init={}) {
   return body?JSON.parse(body):null;
 }
 async function activeOptions(env) {
-  return db(env,"lodging_options?select=id,slug,name,description,icon,billing_model,unit_price,extra_person_price,billing_description,capacity,active&active=eq.true&order=sort_order.asc");
+  return db(env,"lodging_options?select=id,slug,name,description,icon,billing_model,unit_price,extra_person_price,billing_description,capacity,max_participants,active&active=eq.true&order=sort_order.asc");
 }
 async function currentTier(env, optionId) {
   const now = encodeURIComponent(new Date().toISOString());
@@ -112,7 +112,7 @@ async function createPreference(env,registration,option,total) {
 function calculate(option,quantity,extra) {
   const unit=Number(option.unit_price),add=Number(option.extra_person_price||0);
   if(option.billing_model==="per_person"||option.billing_model==="per_unit") return unit*quantity;
-  if(option.billing_model==="family_unit") return unit+add*extra;
+  if(option.billing_model==="family_unit") return unit;
   throw new Error("Modelo de cobrança não configurado.");
 }
 async function requireAdmin(request,env) {
@@ -211,6 +211,7 @@ async function handle(request,env) {
     if(!option) return json({error:"Opção de hospedagem inválida ou indisponível."},400,origin||ALLOWED_ORIGIN);
     const quantity=Math.max(1,Math.min(20,Number(body.quantity)||1)),extra=Math.max(0,Math.min(19,Number(body.extra_people)||0));
     const expectedCount=option.billing_model==="family_unit"?1+extra:quantity;
+    if(option.max_participants && expectedCount>Number(option.max_participants)) return json({error:`Esta acomodação comporta no máximo ${option.max_participants} pessoas.`},400,origin||ALLOWED_ORIGIN);
     const submitted=Array.isArray(body.participants)?body.participants:[];
     if(submitted.length!==expectedCount||expectedCount<1||expectedCount>20)
       return json({error:"Informe os dados individuais de todos os participantes."},400,origin||ALLOWED_ORIGIN);
@@ -228,10 +229,10 @@ async function handle(request,env) {
     if(!Number.isFinite(total)||total<=0) return json({error:"Valor da inscrição inválido ou ainda não configurado."},400,origin||ALLOWED_ORIGIN);
     const registrationPayload={
       responsible_name:name,whatsapp,email,lodging_option_id:option.id,
-      quantity,extra_people:extra,total_amount:money(total),
+      quantity:option.billing_model==="family_unit"?1:quantity,extra_people:option.billing_model==="family_unit"?extra:0,total_amount:money(total),
       price_tier_id:tier?.id||null,price_tier_name_snapshot:tier?.name||"Preço vigente",
       unit_price_snapshot:pricedOption.unit_price,extra_person_price_snapshot:Number(option.extra_person_price||0),
-      pricing_snapshot:{billing_model:option.billing_model,unit_price:pricedOption.unit_price,base_unit_price:Number(option.unit_price),extra_person_price:Number(option.extra_person_price||0),tier_id:tier?.id||null,tier_name:tier?.name||null}
+      pricing_snapshot:{billing_model:option.billing_model,unit_price:pricedOption.unit_price,base_unit_price:Number(option.unit_price),extra_person_price:Number(option.extra_person_price||0),fixed_room_price:option.billing_model==="family_unit",max_participants:option.max_participants||null,tier_id:tier?.id||null,tier_name:tier?.name||null}
     };
     const registrationId=await db(env,"rpc/create_registration_with_participants",{
       method:"POST",
