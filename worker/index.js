@@ -77,7 +77,13 @@ async function handleMpWebhook(request,env,url,origin) {
     headers:{prefer:"resolution=ignore-duplicates,return=representation"},
     body:JSON.stringify([{registration_id:registration.id,provider:"mercadopago",provider_event_id:String(notification.id||`${dataId}:${payment.status}:${payment.date_last_updated||payment.date_approved||"event"}`),event_type:String(payment.status||"unknown"),payload:{notification_id:notification.id||null,payment_id:String(dataId),status:payment.status,external_reference:registrationId}}])
   });
-  if(!eventRows?.length) return json({received:true,duplicate:true},200,origin);
+  if(!eventRows?.length) {
+    const latest=await db(env,`registrations?id=eq.${registration.id}&select=payment_status,email_status&limit=1`);
+    if(payment.status==="approved" && latest?.[0]?.payment_status==="approved" && latest[0].email_status!=="sent") {
+      try { await sendConfirmationEmail(env,registration.id,false); } catch(error) {}
+    }
+    return json({received:true,duplicate:true},200,origin);
+  }
   const statusMap={approved:"approved",pending:"pending",in_process:"pending",rejected:"rejected",cancelled:"cancelled",refunded:"refunded",charged_back:"refunded"};
   const nextStatus=statusMap[payment.status];
   if(nextStatus) {
@@ -128,6 +134,55 @@ async function sendConfirmationEmail(env, registrationId, manual=false) {
     })});
     throw error;
   }
+}
+
+async function createPayment(env,registration,formData,idempotencyKey,origin) {
+  if(!env.MERCADOPAGO_ACCESS_TOKEN) throw new Error("Credencial do Mercado Pago não configurada.");
+  if(!/^[0-9a-f-]{36}$/i.test(idempotencyKey||"")) throw new Error("Chave de idempotência inválida.");
+  const eventKey=`brick-request:${idempotencyKey}`;
+  const prior=await db(env,`payment_events?provider=eq.mercadopago&provider_event_id=eq.${encodeURIComponent(eventKey)}&select=registration_id,payload&limit=1`);
+  if(prior?.length && prior[0].registration_id!==registration.id) throw new Error("Chave de pagamento já utilizada.");
+  if(!prior?.length) {
+    const inserted=await db(env,"payment_events?on_conflict=provider,provider_event_id",{
+      method:"POST",headers:{prefer:"resolution=ignore-duplicates,return=representation"},
+      body:JSON.stringify([{registration_id:registration.id,provider:"mercadopago",provider_event_id:eventKey,event_type:"brick_payment_attempt",payload:{registration_id:registration.id}}])
+    });
+    if(!inserted?.length) {
+      const check=await db(env,`payment_events?provider=eq.mercadopago&provider_event_id=eq.${encodeURIComponent(eventKey)}&select=registration_id&limit=1`);
+      if(!check?.length||check[0].registration_id!==registration.id) throw new Error("Tentativa de pagamento duplicada ou inconsistente.");
+    }
+  }
+  const method=String(formData.payment_method_id||"");
+  const payerForm=formData.payer||{};
+  const payer={email:registration.email};
+  if(payerForm.identification?.type && payerForm.identification?.number) payer.identification={type:String(payerForm.identification.type),number:String(payerForm.identification.number)};
+  const fullName=String(registration.responsible_name||"").trim().split(/\\s+/);
+  if(fullName.length){payer.first_name=fullName.shift();if(fullName.length)payer.last_name=fullName.join(" ");}
+  const body={
+    transaction_amount:Number(registration.total_amount),
+    description:"Retiro de Carnaval 2027 - "+registration.lodging_name,
+    payment_method_id:method,
+    external_reference:registration.id,
+    notification_url:`${env.WORKER_BASE_URL}/api/webhooks/mercadopago?source_news=webhooks`,
+    payer
+  };
+  if(method==="pix") {
+    body.date_of_expiration=new Date(Date.now()+30*60*1000).toISOString();
+  } else {
+    if(!formData.token || !Number.isInteger(Number(formData.installments)) || !method) throw new Error("Dados do cartão incompletos.");
+    body.token=String(formData.token);
+    body.installments=Number(formData.installments);
+    if(formData.issuer_id) body.issuer_id=String(formData.issuer_id);
+  }
+  const response=await fetch("https://api.mercadopago.com/v1/payments",{
+    method:"POST",
+    headers:{authorization:`Bearer ${env.MERCADOPAGO_ACCESS_TOKEN}`,"content-type":"application/json","X-Idempotency-Key":idempotencyKey},
+    body:JSON.stringify(body)
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(result.message||result.error||"Mercado Pago não conseguiu criar o pagamento.");
+  await db(env,`registrations?id=eq.${registration.id}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({mercadopago_payment_id:String(result.id)})});
+  return result;
 }
 
 async function createPreference(env,registration,option,total) {
@@ -245,7 +300,37 @@ async function handle(request,env) {
   if(url.pathname.startsWith("/api/admin/")) return adminRoute(request,env,url,origin||ALLOWED_ORIGIN);
 
   if(url.pathname==="/api/health"&&request.method==="GET")
-    return json({ok:true,service:"retiro-carnaval-2027",database:!!env.SUPABASE_URL,payments:!!env.MERCADOPAGO_ACCESS_TOKEN},200,origin||ALLOWED_ORIGIN);
+    return json({ok:true,service:"retiro-carnaval-2027",database:!!env.SUPABASE_URL,payments:!!env.MERCADOPAGO_ACCESS_TOKEN,paymentBrick:!!env.MERCADOPAGO_PUBLIC_KEY},200,origin||ALLOWED_ORIGIN);
+
+  if(url.pathname==="/api/payment-config"&&request.method==="GET") {
+    if(!env.MERCADOPAGO_PUBLIC_KEY) return json({error:"Chave pública do Mercado Pago não configurada."},503,origin||ALLOWED_ORIGIN);
+    return json({public_key:env.MERCADOPAGO_PUBLIC_KEY},200,origin||ALLOWED_ORIGIN);
+  }
+
+  if(url.pathname==="/api/payments"&&request.method==="POST") {
+    const body=await request.json();
+    const registrationId=String(body.registration_id||"");
+    const rows=await db(env,`registrations?id=eq.${registrationId}&select=id,responsible_name,email,total_amount,payment_status,reservation_expires_at,lodging_options(name)`);
+    const registration=rows?.[0];
+    if(!registration) return json({error:"Inscrição não encontrada."},404,origin||ALLOWED_ORIGIN);
+    if(registration.payment_status!=="pending") return json({error:"Esta inscrição não está aguardando pagamento."},409,origin||ALLOWED_ORIGIN);
+    if(registration.reservation_expires_at && new Date(registration.reservation_expires_at)<new Date()) return json({error:"A reserva expirou. Faça uma nova inscrição."},410,origin||ALLOWED_ORIGIN);
+    const formData=body.form_data||{};
+    const method=String(formData.payment_method_id||"");
+    if(method!=="pix" && !formData.token) return json({error:"Selecione PIX ou informe os dados do cartão."},400,origin||ALLOWED_ORIGIN);
+    const result=await createPayment(env,{...registration,lodging_name:registration.lodging_options?.name||"Acomodação"},formData,String(body.idempotency_key||""),origin);
+    return json({id:result.id,status:result.status,status_detail:result.status_detail,payment_method_id:result.payment_method_id,
+      qr_code:result.point_of_interaction?.transaction_data?.qr_code||null,
+      qr_code_base64:result.point_of_interaction?.transaction_data?.qr_code_base64||null,
+      date_of_expiration:result.date_of_expiration||null},200,origin||ALLOWED_ORIGIN);
+  }
+
+  const statusMatch=url.pathname.match(/^\\/api\\/registration-status\\/([0-9a-f-]{36})$/i);
+  if(statusMatch&&request.method==="GET") {
+    const rows=await db(env,`registrations?id=eq.${statusMatch[1]}&select=payment_status,email_status,paid_at&limit=1`);
+    if(!rows?.length) return json({error:"Inscrição não encontrada."},404,origin||ALLOWED_ORIGIN);
+    return json(rows[0],200,origin||ALLOWED_ORIGIN);
+  }
 
   if(url.pathname==="/api/lodging"&&request.method==="GET") {
     const options=await activeOptions(env);
@@ -290,10 +375,7 @@ async function handle(request,env) {
       method:"POST",
       body:JSON.stringify({p_registration:registrationPayload,p_participants:participants.map(p=>({full_name:p.full_name,whatsapp:p.whatsapp}))})
     });
-    const registration={id:registrationId,responsible_name:name,email};
-    const preference=await createPreference(env,registration,option,total);
-    await db(env,`registrations?id=eq.${registrationId}`,{method:"PATCH",headers:{prefer:"return=minimal"},body:JSON.stringify({mercadopago_preference_id:preference.id})});
-    return json({registration_id:registrationId,checkout_url:preference.init_point},200,origin||ALLOWED_ORIGIN);
+    return json({registration_id:registrationId,amount:Number(total)},200,origin||ALLOWED_ORIGIN);
   }
 
   if(url.pathname==="/api/webhooks/mercadopago"&&request.method==="POST")
