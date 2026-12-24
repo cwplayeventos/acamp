@@ -62,7 +62,7 @@ async function loadPaymentBrick(registrationId,amount,email){
   $("#paymentBrick_container").innerHTML="";
   state.brickController=await bricksBuilder.create("payment","paymentBrick_container",{
     initialization:{amount:Number(amount),payer:{email}},
-    customization:{paymentMethods:{creditCard:"all",bankTransfer:"all",debitCard:"not",prepaidCard:"not",ticket:"not",mercadoPago:"not"}},
+    customization:{paymentMethods:{creditCard:"all",bankTransfer:["pix"]}},
     callbacks:{
       onReady:()=>{$("#paymentResult").textContent="Escolha PIX ou cartão para concluir o pagamento.";},
       onError:(error)=>{console.error("Payment Brick:",error);$("#paymentResult").textContent="Não foi possível carregar o formulário de pagamento. Atualize a página e tente novamente.";},
