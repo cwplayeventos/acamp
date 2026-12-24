@@ -51,6 +51,19 @@ function updatePricing(){
   renderParticipantFields();
 }
 $("#lodging").addEventListener("change",updatePricing);$("#quantity").addEventListener("input",updatePricing);$("#extraPeople").addEventListener("input",updatePricing);
+async function generatePix(registrationId){
+  const idempotencyKey=crypto.randomUUID();
+  const response=await fetch(`${API_BASE}/payments`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({registration_id:registrationId,form_data:{payment_method_id:"pix"},idempotency_key:idempotencyKey})});
+  const result=await response.json();
+  if(!response.ok) throw new Error(result.error||"Não foi possível gerar o PIX.");
+  if(!result.qr_code) throw new Error("O Mercado Pago não retornou o QR Code PIX.");
+  $("#pixQrImage").src=result.qr_code_base64?`data:image/png;base64,${result.qr_code_base64}`:"";
+  $("#pixCopyCode").value=result.qr_code;
+  $("#pixExpiration").textContent=result.date_of_expiration?`Válido até ${new Date(result.date_of_expiration).toLocaleString("pt-BR")}.`:"";
+  $("#pixResult").classList.remove("hidden");
+  $("#paymentResult").textContent="PIX gerado automaticamente. Você também pode pagar com cartão abaixo.";
+  startPaymentPolling(registrationId);
+}
 async function loadPaymentBrick(registrationId,amount,email){
   const [configResponse]=await Promise.all([fetch(`${API_BASE}/payment-config`)]);
   const config=await configResponse.json();
@@ -62,9 +75,9 @@ async function loadPaymentBrick(registrationId,amount,email){
   $("#paymentBrick_container").innerHTML="";
   state.brickController=await bricksBuilder.create("payment","paymentBrick_container",{
     initialization:{amount:Number(amount),payer:{email}},
-    customization:{paymentMethods:{creditCard:"all",bankTransfer:["pix"]}},
+    customization:{paymentMethods:{creditCard:"all",bankTransfer:[]}},
     callbacks:{
-      onReady:()=>{$("#paymentResult").textContent="Escolha PIX ou cartão para concluir o pagamento.";},
+      onReady:()=>{$("#paymentResult").textContent="PIX disponível acima. Se preferir, pague com cartão abaixo.";},
       onError:(error)=>{console.error("Payment Brick:",error);$("#paymentResult").textContent="Não foi possível carregar o formulário de pagamento. Atualize a página e tente novamente.";},
       onSubmit:async({formData})=>{
         const idempotencyKey=state.paymentIdempotencyKey||(state.paymentIdempotencyKey=crypto.randomUUID());
@@ -130,6 +143,7 @@ $("#registrationForm").addEventListener("submit",async event=>{
     state.registrationId=data.registration_id;state.amount=Number(data.amount);
     $("#paymentSection").classList.remove("hidden");
     $("#paymentSection").scrollIntoView({behavior:"smooth",block:"start"});
+    try{await generatePix(state.registrationId);}catch(pixError){$("#paymentResult").textContent=pixError.message+" Você ainda pode tentar pagar com cartão abaixo.";}
     await loadPaymentBrick(state.registrationId,state.amount,responsible.email);
     button.textContent="INSCRIÇÃO CRIADA";button.onclick=null;
     message.textContent="Seus dados foram registrados. Conclua o pagamento abaixo para confirmar sua vaga.";
