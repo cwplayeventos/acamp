@@ -131,3 +131,21 @@ footer{background:#003a36;color:#e5f2e9;padding:25px 0}
 .pix-result .button{margin-top:12px}
 .pix-result small{display:block;margin-top:10px;color:var(--muted)}
 @media(max-width:640px){.payment-section{padding:18px;margin-top:24px}}
+
+
+/* Fluxo de inscrição e pagamento no mesmo painel */
+.registration{grid-template-columns:.78fr 1.22fr;align-items:start}
+.registration-flow{min-width:0;width:100%}
+.registration-flow #registrationForm{width:100%}
+.registration-flow .payment-section{width:100%;margin:18px 0 0;padding:26px 30px;border:1px solid rgba(0,102,95,.2);border-top:4px solid var(--teal-soft);border-radius:14px;background:#fff;box-shadow:0 14px 38px rgba(0,45,41,.10)}
+.payment-heading .eyebrow{margin-bottom:10px}
+.payment-heading h3{font-size:25px;line-height:1.15}
+.payment-heading p:not(.eyebrow){font-size:13px;margin:8px 0 0}
+#paymentBrick_container{width:100%;max-width:100%;overflow:visible;margin-top:18px}
+#paymentBrick_container iframe{max-width:100%}
+.registration-flow .payment-result{padding:12px 14px;border-radius:8px;background:#f1f8f4;font-size:12px}
+.registration-flow .pix-result{padding:18px}
+@media(max-width:700px){
+ .registration-flow .payment-section{padding:20px 16px;margin-top:14px}
+ .payment-heading h3{font-size:22px}
+}
