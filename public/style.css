@@ -117,3 +117,17 @@ footer{background:#003a36;color:#e5f2e9;padding:25px 0}
 .hero-meta small{font-size:11px;letter-spacing:.12em}
 .hero-meta b{font-size:clamp(14px,1.5vw,18px);line-height:1.25}
 @media(max-width:600px){.hero-meta span{min-width:100%}.hero-meta b{font-size:16px}}
+
+/* Checkout transparente Mercado Pago */
+.payment-section{margin:38px 0 0;padding:28px;border:1px solid var(--line);border-radius:14px;background:#fffdf8;box-shadow:var(--shadow)}
+.payment-heading h3{font:700 28px 'Space Grotesk';margin:0 0 8px;color:var(--ink)}
+.payment-heading p:not(.eyebrow){color:var(--muted);line-height:1.6}
+#paymentBrick_container{margin-top:22px}
+.payment-result{margin-top:16px;font-weight:700;color:var(--teal-deep);line-height:1.5}
+.pix-result{margin-top:20px;padding:22px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.pix-result h4{margin:0 0 8px;font:700 20px 'Space Grotesk'}
+.pix-result img{display:block;width:min(260px,100%);height:auto;margin:18px auto}
+.pix-result textarea{display:block;width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;resize:vertical;font:12px monospace}
+.pix-result .button{margin-top:12px}
+.pix-result small{display:block;margin-top:10px;color:var(--muted)}
+@media(max-width:640px){.payment-section{padding:18px;margin-top:24px}}
