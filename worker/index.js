@@ -156,7 +156,7 @@ async function createPayment(env,registration,formData,idempotencyKey,origin) {
   const payerForm=formData.payer||{};
   const payer={email:registration.email};
   if(payerForm.identification?.type && payerForm.identification?.number) payer.identification={type:String(payerForm.identification.type),number:String(payerForm.identification.number)};
-  const fullName=String(registration.responsible_name||"").trim().split(/\\s+/);
+  const fullName=String(registration.responsible_name||"").trim().split(/\s+/);
   if(fullName.length){payer.first_name=fullName.shift();if(fullName.length)payer.last_name=fullName.join(" ");}
   const body={
     transaction_amount:Number(registration.total_amount),
@@ -185,25 +185,6 @@ async function createPayment(env,registration,formData,idempotencyKey,origin) {
   return result;
 }
 
-async function createPreference(env,registration,option,total) {
-  const body={
-    items:[{id:option.slug,title:`Retiro de Carnaval 2027 - ${option.name}`,description:`Inscrição ${registration.id}`,quantity:1,currency_id:"BRL",unit_price:Number(total)}],
-    payer:{name:registration.responsible_name,email:registration.email},
-    external_reference:registration.id,
-    back_urls:{success:`${env.PUBLIC_SITE_URL}/?pagamento=sucesso`,pending:`${env.PUBLIC_SITE_URL}/?pagamento=pendente`,failure:`${env.PUBLIC_SITE_URL}/?pagamento=falhou`},
-    auto_return:"approved",
-    notification_url:`${env.WORKER_BASE_URL}/api/webhooks/mercadopago`,
-    statement_descriptor:"RETIRO CARNAVAL"
-  };
-  const response=await fetch("https://api.mercadopago.com/checkout/preferences",{
-    method:"POST",
-    headers:{authorization:`Bearer ${env.MERCADOPAGO_ACCESS_TOKEN}`,"content-type":"application/json"},
-    body:JSON.stringify(body)
-  });
-  const result=await response.json();
-  if(!response.ok) throw new Error(`Mercado Pago ${response.status}: ${JSON.stringify(result)}`);
-  return result;
-}
 function calculate(option,quantity,extra) {
   const unit=Number(option.unit_price),add=Number(option.extra_person_price||0);
   if(option.billing_model==="per_person"||option.billing_model==="per_unit") return unit*quantity;
