@@ -71,10 +71,24 @@
         <p id="message" class="message" role="status" aria-live="polite"></p>
         <p class="secure-note">Seus dados serão utilizados para organizar sua inscrição no retiro.</p>
       </form>
+      <section id="paymentSection" class="payment-section hidden" aria-live="polite">
+        <div class="payment-heading"><p class="eyebrow dark">PAGAMENTO SEGURO</p><h3>Finalize sua inscrição</h3><p>Escolha PIX ou cartão de crédito. O pagamento acontece aqui mesmo no site.</p></div>
+        <div id="paymentBrick_container"></div>
+        <div id="paymentResult" class="payment-result" role="status" aria-live="polite"></div>
+        <div id="pixResult" class="pix-result hidden">
+          <h4>Pagamento via PIX</h4>
+          <p>Escaneie o QR Code ou copie o código abaixo para pagar no aplicativo do seu banco.</p>
+          <img id="pixQrImage" alt="QR Code PIX para pagamento">
+          <textarea id="pixCopyCode" readonly rows="4" aria-label="Código PIX copia e cola"></textarea>
+          <button id="copyPixCode" class="button submit" type="button">COPIAR CÓDIGO PIX</button>
+          <small id="pixExpiration"></small>
+        </div>
+      </section>
     </section>
     <section class="closing-band"><div class="wrap"><p>O FUTURO NÃO ESPERA.</p><h2>Faça parte<br><em>dessa geração.</em></h2><a href="#inscricao">GARANTA SEU LUGAR <span>↗</span></a></div></section>
   </main>
   <footer><div class="wrap footer-inner"><strong>RETIRO DE CARNAVAL · 2027</strong><span>FAZENDA RIO GRANDE · PARANÁ</span><a href="#topo">VOLTAR AO TOPO ↑</a></div></footer>
+  <script src="https://sdk.mercadopago.com/js/v2"></script>
   <script src="app.js"></script>
 </body>
 </html>
