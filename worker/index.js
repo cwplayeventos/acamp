@@ -325,7 +325,7 @@ async function handle(request,env) {
       date_of_expiration:result.date_of_expiration||null},200,origin||ALLOWED_ORIGIN);
   }
 
-  const statusMatch=url.pathname.match(/^\\/api\\/registration-status\\/([0-9a-f-]{36})$/i);
+  const statusMatch=url.pathname.match(/^\/api\/registration-status\/([0-9a-f-]{36})$/i);
   if(statusMatch&&request.method==="GET") {
     const rows=await db(env,`registrations?id=eq.${statusMatch[1]}&select=payment_status,email_status,paid_at&limit=1`);
     if(!rows?.length) return json({error:"Inscrição não encontrada."},404,origin||ALLOWED_ORIGIN);
