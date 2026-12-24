@@ -111,7 +111,7 @@ function startPaymentPolling(registrationId){
       const status=await response.json();
       if(status.payment_status==="approved"){
         clearInterval(state.pollTimer);state.pollTimer=null;
-        $("#paymentResult").textContent="Pagamento confirmado! Sua inscrição está garantida. Enviaremos a confirmação por e-mail.";
+        $("#paymentResult").classList.add("payment-success");$("#paymentResult").innerHTML='<span class="success-mark" aria-hidden="true">✓</span><div><strong>PAGAMENTO CONFIRMADO!</strong><p>Sua inscrição está garantida.</p><small>A confirmação por e-mail será enviada assim que o serviço for normalizado.</small></div>';
       }else if(["rejected","cancelled","refunded"].includes(status.payment_status)){
         clearInterval(state.pollTimer);state.pollTimer=null;
         $("#paymentResult").textContent="O pagamento não foi concluído. Entre em contato com a organização se precisar de ajuda.";
