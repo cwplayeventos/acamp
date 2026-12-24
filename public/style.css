@@ -149,3 +149,11 @@ footer{background:#003a36;color:#e5f2e9;padding:25px 0}
  .registration-flow .payment-section{padding:20px 16px;margin-top:14px}
  .payment-heading h3{font-size:22px}
 }
+
+/* Confirmação de pagamento em destaque */
+.registration-flow .payment-result.payment-success{display:flex;align-items:center;gap:18px;margin:22px 0 8px;padding:24px 26px;border:2px solid #1b9b63;border-radius:14px;background:linear-gradient(135deg,#e8f8ef,#f7fff9);color:#075b39;font-size:15px;line-height:1.5;box-shadow:0 12px 30px rgba(12,115,69,.12)}
+.payment-success .success-mark{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:#15945c;color:#fff;font-size:34px;font-weight:900;box-shadow:0 5px 14px rgba(21,148,92,.25)}
+.payment-success strong{display:block;font:700 clamp(20px,3vw,27px)/1.15 'Space Grotesk';letter-spacing:-.03em;color:#075b39}
+.payment-success p{margin:7px 0 5px;font-size:15px;font-weight:600;color:#176b49}
+.payment-success small{font-size:12px;color:#477b61}
+@media(max-width:640px){.registration-flow .payment-result.payment-success{align-items:flex-start;gap:13px;padding:19px 16px}.payment-success .success-mark{flex-basis:46px;width:46px;height:46px;font-size:27px}}
