@@ -1,5 +1,5 @@
 const API_BASE = window.RETREAT_API_URL || "https://acamp.cwplayeventos.workers.dev/api";
-const state = { options: [] };
+const state = { options: [], registrationId: null, brickController: null, pollTimer: null };
 const money = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $ = selector => document.querySelector(selector);
 async function loadOptions(){
@@ -51,25 +51,90 @@ function updatePricing(){
   renderParticipantFields();
 }
 $("#lodging").addEventListener("change",updatePricing);$("#quantity").addEventListener("input",updatePricing);$("#extraPeople").addEventListener("input",updatePricing);
+async function loadPaymentBrick(registrationId,amount,email){
+  const [configResponse]=await Promise.all([fetch(`${API_BASE}/payment-config`)]);
+  const config=await configResponse.json();
+  if(!configResponse.ok||!config.public_key) throw new Error(config.error||"Chave pública do Mercado Pago indisponível.");
+  if(!window.MercadoPago) throw new Error("Biblioteca do Mercado Pago não carregou. Atualize a página.");
+  const mp=new MercadoPago(config.public_key,{locale:"pt-BR"});
+  const bricksBuilder=mp.bricks();
+  if(state.brickController){try{await state.brickController.unmount();}catch(e){}}
+  $("#paymentBrick_container").innerHTML="";
+  state.brickController=await bricksBuilder.create("payment","paymentBrick_container",{
+    initialization:{amount:Number(amount),payer:{email}},
+    customization:{paymentMethods:{creditCard:"all",bankTransfer:"all",debitCard:"not",prepaidCard:"not",ticket:"not",mercadoPago:"not"}},
+    callbacks:{
+      onReady:()=>{$("#paymentResult").textContent="Escolha PIX ou cartão para concluir o pagamento.";},
+      onError:(error)=>{console.error("Payment Brick:",error);$("#paymentResult").textContent="Não foi possível carregar o formulário de pagamento. Atualize a página e tente novamente.";},
+      onSubmit:async({formData})=>{
+        const idempotencyKey=crypto.randomUUID();
+        const response=await fetch(`${API_BASE}/payments`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({registration_id:registrationId,form_data:formData,idempotency_key:idempotencyKey})});
+        const result=await response.json();
+        if(!response.ok) throw new Error(result.error||"Não foi possível processar o pagamento.");
+        if(result.qr_code){
+          $("#pixQrImage").src=result.qr_code_base64?`data:image/png;base64,${result.qr_code_base64}`:"";
+          $("#pixCopyCode").value=result.qr_code;
+          $("#pixExpiration").textContent=result.date_of_expiration?`Válido até ${new Date(result.date_of_expiration).toLocaleString("pt-BR")}.`:"";
+          $("#pixResult").classList.remove("hidden");
+          $("#paymentResult").textContent="PIX gerado. Aguardando confirmação do pagamento.";
+        }else{
+          $("#paymentResult").textContent=result.status==="approved"?"Pagamento aprovado! Estamos confirmando sua inscrição.":result.status==="rejected"?"Pagamento não aprovado. Confira os dados ou tente outro cartão.":`Pagamento recebido pelo Mercado Pago: ${result.status_detail||result.status}. Aguardando confirmação.`;
+        }
+        startPaymentPolling(registrationId);
+        return result;
+      }
+    }
+  });
+}
+function startPaymentPolling(registrationId){
+  if(state.pollTimer) clearInterval(state.pollTimer);
+  let attempts=0;
+  state.pollTimer=setInterval(async()=>{
+    attempts++;
+    try{
+      const response=await fetch(`${API_BASE}/registration-status/${registrationId}`);
+      if(!response.ok) return;
+      const status=await response.json();
+      if(status.payment_status==="approved"){
+        clearInterval(state.pollTimer);state.pollTimer=null;
+        $("#paymentResult").textContent="Pagamento confirmado! Sua inscrição está garantida. Enviaremos a confirmação por e-mail.";
+      }else if(["rejected","cancelled","refunded"].includes(status.payment_status)){
+        clearInterval(state.pollTimer);state.pollTimer=null;
+        $("#paymentResult").textContent="O pagamento não foi concluído. Entre em contato com a organização se precisar de ajuda.";
+      }
+    }catch(e){}
+    if(attempts>=36){clearInterval(state.pollTimer);state.pollTimer=null;}
+  },5000);
+}
+$("#copyPixCode").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("#pixCopyCode").value);$("#copyPixCode").textContent="CÓDIGO COPIADO!";}
+  catch(e){$("#pixCopyCode").select();document.execCommand("copy");$("#copyPixCode").textContent="CÓDIGO COPIADO!";}
+});
 $("#registrationForm").addEventListener("submit",async event=>{
-  event.preventDefault();const button=$("#submit"),message=$("#message"),option=state.options.find(o=>o.id===$("#lodging").value);
+  event.preventDefault();
+  const button=$("#submit"),message=$("#message"),option=state.options.find(o=>o.id===$("#lodging").value);
+  if(state.registrationId){$("#paymentSection").scrollIntoView({behavior:"smooth"});return;}
   if(!option){message.textContent="Selecione uma modalidade de hospedagem.";return;}
-  button.disabled=true;button.textContent="PREPARANDO PAGAMENTO...";message.textContent="";
+  button.disabled=true;button.textContent="PREPARANDO INSCRIÇÃO...";message.textContent="";
   const responsible={name:$('[name="responsibleName"]').value.trim(),whatsapp:$('[name="whatsapp"]').value.trim(),email:$('[name="email"]').value.trim()};
-  const additional=[...document.querySelectorAll("[data-participant-name]")].map((input,i)=>({
-    name:input.value.trim(),
-    whatsapp:document.querySelectorAll("[data-participant-whatsapp]")[i].value.trim()
-  }));
+  const additional=[...document.querySelectorAll("[data-participant-name]")].map((input,i)=>({name:input.value.trim(),whatsapp:document.querySelectorAll("[data-participant-whatsapp]")[i].value.trim()}));
   const participants=[{name:responsible.name,whatsapp:responsible.whatsapp},...additional];
-  if(participants.length!==participantCount()||participants.some(p=>p.name.length<3||p.whatsapp.replace(/\D/g,"").length<8)){
+  if(participants.length!==participantCount()||participants.some(p=>p.name.length<3||p.whatsapp.replace(/\\D/g,"").length<8)){
     message.textContent="Informe nome completo e WhatsApp válido de todos os participantes.";button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';return;
   }
   const payload={responsible,participants,lodging_option_id:option.id,quantity:option.billing_model==="family_unit"?1:participants.length,extra_people:option.billing_model==="family_unit"?additional.length:0};
   try{
     const response=await fetch(`${API_BASE}/registrations`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-    const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível iniciar o pagamento.");
-    if(!data.checkout_url)throw new Error("O Mercado Pago não retornou o endereço de pagamento.");
-    window.location.href=data.checkout_url;
-  }catch(error){message.textContent=error.message;button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';}
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível criar a inscrição.");
+    state.registrationId=data.registration_id;
+    $("#paymentSection").classList.remove("hidden");
+    $("#paymentSection").scrollIntoView({behavior:"smooth",block:"start"});
+    await loadPaymentBrick(state.registrationId,data.amount,responsible.email);
+    button.textContent="INSCRIÇÃO CRIADA";
+    message.textContent="Seus dados foram registrados. Conclua o pagamento abaixo para confirmar sua vaga.";
+  }catch(error){
+    message.textContent=error.message;
+    button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';
+  }
 });
 loadOptions().catch(error=>{$("#lodgingCards").innerHTML=`<p class="muted">${escapeHtml(error.message)}</p>`;$("#pricingHint").textContent="A configuração do servidor ainda não foi concluída.";});
