@@ -1,6 +1,8 @@
 const ALLOWED_ORIGIN = "https://cwplayeventos.github.io";
 const ADMIN_EMAIL = "acampbaca@gmail.com";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ZSXi-_EGS_lR9B_EUvjslw_Tu0YFjQr";
+// Chave pública do Mercado Pago: fallback para manter o checkout funcional em novos deploys.
+const MERCADOPAGO_PUBLIC_KEY_FALLBACK = "APP_USR-b4496736-a3ae-4ef3-8d6c-b5053b076e84";
 
 const headers = origin => ({
   "content-type": "application/json; charset=utf-8",
@@ -281,11 +283,12 @@ async function handle(request,env) {
   if(url.pathname.startsWith("/api/admin/")) return adminRoute(request,env,url,origin||ALLOWED_ORIGIN);
 
   if(url.pathname==="/api/health"&&request.method==="GET")
-    return json({ok:true,service:"retiro-carnaval-2027",database:!!env.SUPABASE_URL,payments:!!env.MERCADOPAGO_ACCESS_TOKEN,paymentBrick:!!env.MERCADOPAGO_PUBLIC_KEY},200,origin||ALLOWED_ORIGIN);
+    return json({ok:true,service:"retiro-carnaval-2027",database:!!env.SUPABASE_URL,payments:!!env.MERCADOPAGO_ACCESS_TOKEN,paymentBrick:!!(env.MERCADOPAGO_PUBLIC_KEY||MERCADOPAGO_PUBLIC_KEY_FALLBACK)},200,origin||ALLOWED_ORIGIN);
 
   if(url.pathname==="/api/payment-config"&&request.method==="GET") {
-    if(!env.MERCADOPAGO_PUBLIC_KEY) return json({error:"Chave pública do Mercado Pago não configurada."},503,origin||ALLOWED_ORIGIN);
-    return json({public_key:env.MERCADOPAGO_PUBLIC_KEY},200,origin||ALLOWED_ORIGIN);
+    const publicKey=env.MERCADOPAGO_PUBLIC_KEY||MERCADOPAGO_PUBLIC_KEY_FALLBACK;
+    if(!publicKey) return json({error:"Chave pública do Mercado Pago não configurada."},503,origin||ALLOWED_ORIGIN);
+    return json({public_key:publicKey},200,origin||ALLOWED_ORIGIN);
   }
 
   if(url.pathname==="/api/payments"&&request.method==="POST") {
