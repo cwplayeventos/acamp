@@ -1,5 +1,5 @@
 const API_BASE = window.RETREAT_API_URL || "https://acamp.cwplayeventos.workers.dev/api";
-const state = { options: [], registrationId: null, brickController: null, pollTimer: null };
+const state = { options: [], registrationId: null, amount: 0, brickController: null, pollTimer: null, paymentIdempotencyKey: null };
 const money = value => Number(value || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const $ = selector => document.querySelector(selector);
 async function loadOptions(){
@@ -70,7 +70,7 @@ async function loadPaymentBrick(registrationId,amount,email){
         const idempotencyKey=state.paymentIdempotencyKey||(state.paymentIdempotencyKey=crypto.randomUUID());
         const response=await fetch(`${API_BASE}/payments`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({registration_id:registrationId,form_data:formData,idempotency_key:idempotencyKey})});
         const result=await response.json();
-        if(!response.ok) throw new Error(result.error||"Não foi possível processar o pagamento.");
+        if(!response.ok){state.paymentIdempotencyKey=null;throw new Error(result.error||"Não foi possível processar o pagamento.");}
         state.paymentIdempotencyKey=null;
         if(result.qr_code){
           $("#pixQrImage").src=result.qr_code_base64?`data:image/png;base64,${result.qr_code_base64}`:"";
@@ -127,18 +127,18 @@ $("#registrationForm").addEventListener("submit",async event=>{
   try{
     const response=await fetch(`${API_BASE}/registrations`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
     const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível criar a inscrição.");
-    state.registrationId=data.registration_id;
+    state.registrationId=data.registration_id;state.amount=Number(data.amount);
     $("#paymentSection").classList.remove("hidden");
     $("#paymentSection").scrollIntoView({behavior:"smooth",block:"start"});
-    await loadPaymentBrick(state.registrationId,data.amount,responsible.email);
-    button.textContent="INSCRIÇÃO CRIADA";
+    await loadPaymentBrick(state.registrationId,state.amount,responsible.email);
+    button.textContent="INSCRIÇÃO CRIADA";button.onclick=null;
     message.textContent="Seus dados foram registrados. Conclua o pagamento abaixo para confirmar sua vaga.";
   }catch(error){
     message.textContent=error.message;
     if(state.registrationId){
       $("#paymentSection").classList.remove("hidden");
       button.disabled=false;button.textContent="TENTAR CARREGAR PAGAMENTO";
-      button.onclick=async(e)=>{e.preventDefault();button.disabled=true;try{await loadPaymentBrick(state.registrationId,Number($("#total").dataset.amount||calculatePreview().total),responsible.email);}catch(err){message.textContent=err.message;}finally{button.disabled=false;}};
+      button.onclick=async(e)=>{e.preventDefault();button.disabled=true;try{await loadPaymentBrick(state.registrationId,state.amount,responsible.email);}catch(err){message.textContent=err.message;}finally{button.disabled=false;}};
     }else{
       button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';
     }
