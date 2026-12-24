@@ -67,10 +67,11 @@ async function loadPaymentBrick(registrationId,amount,email){
       onReady:()=>{$("#paymentResult").textContent="Escolha PIX ou cartão para concluir o pagamento.";},
       onError:(error)=>{console.error("Payment Brick:",error);$("#paymentResult").textContent="Não foi possível carregar o formulário de pagamento. Atualize a página e tente novamente.";},
       onSubmit:async({formData})=>{
-        const idempotencyKey=crypto.randomUUID();
+        const idempotencyKey=state.paymentIdempotencyKey||(state.paymentIdempotencyKey=crypto.randomUUID());
         const response=await fetch(`${API_BASE}/payments`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({registration_id:registrationId,form_data:formData,idempotency_key:idempotencyKey})});
         const result=await response.json();
         if(!response.ok) throw new Error(result.error||"Não foi possível processar o pagamento.");
+        state.paymentIdempotencyKey=null;
         if(result.qr_code){
           $("#pixQrImage").src=result.qr_code_base64?`data:image/png;base64,${result.qr_code_base64}`:"";
           $("#pixCopyCode").value=result.qr_code;
@@ -119,7 +120,7 @@ $("#registrationForm").addEventListener("submit",async event=>{
   const responsible={name:$('[name="responsibleName"]').value.trim(),whatsapp:$('[name="whatsapp"]').value.trim(),email:$('[name="email"]').value.trim()};
   const additional=[...document.querySelectorAll("[data-participant-name]")].map((input,i)=>({name:input.value.trim(),whatsapp:document.querySelectorAll("[data-participant-whatsapp]")[i].value.trim()}));
   const participants=[{name:responsible.name,whatsapp:responsible.whatsapp},...additional];
-  if(participants.length!==participantCount()||participants.some(p=>p.name.length<3||p.whatsapp.replace(/\\D/g,"").length<8)){
+  if(participants.length!==participantCount()||participants.some(p=>p.name.length<3||p.whatsapp.replace(/\D/g,"").length<8)){
     message.textContent="Informe nome completo e WhatsApp válido de todos os participantes.";button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';return;
   }
   const payload={responsible,participants,lodging_option_id:option.id,quantity:option.billing_model==="family_unit"?1:participants.length,extra_people:option.billing_model==="family_unit"?additional.length:0};
@@ -134,7 +135,13 @@ $("#registrationForm").addEventListener("submit",async event=>{
     message.textContent="Seus dados foram registrados. Conclua o pagamento abaixo para confirmar sua vaga.";
   }catch(error){
     message.textContent=error.message;
-    button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';
+    if(state.registrationId){
+      $("#paymentSection").classList.remove("hidden");
+      button.disabled=false;button.textContent="TENTAR CARREGAR PAGAMENTO";
+      button.onclick=async(e)=>{e.preventDefault();button.disabled=true;try{await loadPaymentBrick(state.registrationId,Number($("#total").dataset.amount||calculatePreview().total),responsible.email);}catch(err){message.textContent=err.message;}finally{button.disabled=false;}};
+    }else{
+      button.disabled=false;button.innerHTML='CONTINUAR PARA PAGAMENTO <span>→</span>';
+    }
   }
 });
 loadOptions().catch(error=>{$("#lodgingCards").innerHTML=`<p class="muted">${escapeHtml(error.message)}</p>`;$("#pricingHint").textContent="A configuração do servidor ainda não foi concluída.";});
